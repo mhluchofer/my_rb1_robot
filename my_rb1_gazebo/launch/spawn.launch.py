@@ -63,6 +63,24 @@ def generate_launch_description():
         output="screen",
     )
 
+    # Nodo: Parameter bridge para ROS 2 / Gazebo
+    parameter_bridge_node = Node(
+        package="ros_gz_bridge",
+        executable="parameter_bridge",
+        name="parameter_bridge",
+        output="screen",
+        arguments=[
+            # Bidireccional: ROS ↔ Gazebo
+            "/cmd_vel@geometry_msgs/msg/Twist@gz.msgs.Twist",
+
+            # Unidireccional: Gazebo → ROS (sensores y odometría)
+            "/odom@nav_msgs/msg/Odometry[gz.msgs.Odometry",
+            "/scan@sensor_msgs/msg/LaserScan[gz.msgs.LaserScan",
+            "/tf@tf2_msgs/msg/TFMessage[gz.msgs.Pose_V",
+            "/clock@rosgraph_msgs/msg/Clock[gz.msgs.Clock",
+        ],
+    )
+
     # Retornar LaunchDescription
     return LaunchDescription([
         SetParameter(name="use_sim_time", value=True),
@@ -72,4 +90,5 @@ def generate_launch_description():
         declare_spawn_y,
         declare_spawn_z,
         gz_spawn_entity,
+        parameter_bridge_node,
     ])
