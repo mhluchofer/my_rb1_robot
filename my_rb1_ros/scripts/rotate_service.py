@@ -13,9 +13,9 @@ class RotateRobotService:
         self.pub = rospy.Publisher('/cmd_vel', Twist, queue_size=10)
         self.odom_sub = rospy.Subscriber('/odom', Odometry, self.odom_callback)
         self.yaw = 0.0
-        self.start_yaw = 0.0
+        self.last_yaw = 0.0  # Para calcular incrementos
         self.service = rospy.Service('/rotate_robot', Rotate, self.handle_rotate)
-        rospy.loginfo(" Rotate Service Ready")
+        rospy.loginfo("Rotate Service Ready")
         rospy.spin()
 
     def odom_callback(self, msg):
@@ -39,22 +39,25 @@ class RotateRobotService:
         rospy.loginfo("Service Requested: rotate {} degrees".format(req.degrees))
         target_angle = math.radians(req.degrees)
 
-        self.start_yaw = self.yaw
         twist = Twist()
         rate = rospy.Rate(20)
 
-        # Dirección de giro
-        angular_speed = 0.3
+        # Determinar sentido de giro
+        angular_speed = 0.5
         twist.angular.z = angular_speed if target_angle > 0 else -angular_speed
 
-        rotated = 0.0
-        while not rospy.is_shutdown():
-            # Ángulo recorrido desde inicio
-            diff = self.normalize_angle(self.yaw - self.start_yaw)
-            rotated = diff
+        # Inicializar rotación acumulada
+        rotated_total = 0.0
+        self.last_yaw = self.yaw
 
-            # Verificar si ya alcanzó el ángulo
-            if abs(rotated) >= abs(target_angle):
+        while not rospy.is_shutdown():
+            # Diferencia incremental de yaw desde última lectura
+            delta_yaw = self.normalize_angle(self.yaw - self.last_yaw)
+            rotated_total += delta_yaw
+            self.last_yaw = self.yaw
+
+            # Verificar si alcanzó el ángulo deseado
+            if abs(rotated_total) >= abs(target_angle):
                 break
 
             self.pub.publish(twist)
@@ -63,7 +66,7 @@ class RotateRobotService:
         # Detener el robot
         twist.angular.z = 0
         self.pub.publish(twist)
-        rospy.loginfo("Rotation Completed: {:.2f} degrees".format(math.degrees(rotated)))
+        rospy.loginfo("Rotation Completed: {:.2f} degrees".format(math.degrees(rotated_total)))
 
         return RotateResponse(result="Rotation of {} degrees completed".format(req.degrees))
 
